@@ -62,13 +62,77 @@ Entities are auto-created — no YAML on the HA side:
 Plus an availability topic (MQTT LWT) so entities show *unavailable* if the
 service dies.
 
-Known plates are configured in `config.yaml`:
+## Configuration
+
+Two files, because they change at different rhythms:
+
+- **`config.yaml`** — static service settings, read at startup. Secrets
+  (RTSP/MQTT credentials) can be injected via `${ENV_VAR}` references so the
+  file is safe to commit/share.
+- **`plates.yaml`** — the known-plates list. Owned by the service but
+  hand-editable; watched for changes and hot-reloaded, so adding a plate never
+  requires a restart. Service writes are atomic (temp file + rename) so manual
+  edits and MQTT-driven edits don't corrupt each other.
 
 ```yaml
-known_plates:
-  ABC123: Anthony
-  XYZ789: Guest
+# config.yaml
+camera:
+  name: driveway
+  rtsp_url: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.50:554/h264Preview_01_sub
+  fps: 5
+
+motion:
+  roi: [[0.1, 0.4], [0.9, 0.4], [0.9, 1.0], [0.1, 1.0]]  # normalized polygon
+  min_area: 0.01
+
+recognition:
+  min_confidence: 0.75
+  consensus_frames: 3
+  cooldown_seconds: 120
+  plate_format: "^[ABJMNSTZ]\\d{1,7}$"   # Lebanon: region letter + up to 7 digits
+  fuzzy_match_distance: 1                 # tolerate 1 OCR character error
+
+mqtt:
+  host: mosquitto
+  port: 1883
+  username: lumiolpr
+  password: ${MQTT_PASS}
+  base_topic: lumiolpr
 ```
+
+```yaml
+# plates.yaml — managed by the service, safe to hand-edit
+plates:
+  M123456:
+    owner: Anthony
+    added: "2026-07-12"
+  B98765:
+    owner: Rita
+    added: "2026-07-12"
+```
+
+### Adding/removing plates — three paths, easiest first
+
+1. **Actionable notification (primary flow)**: unknown vehicle → HA push
+   notification with snapshot and an **"Add as known"** action → the action
+   publishes to `lumiolpr/plates/command` → service validates and persists to
+   `plates.yaml`. Shipped as an HA blueprint.
+2. **HA dashboard**: MQTT Discovery creates `text.lumiolpr_manage_plate` +
+   add/remove buttons, and `sensor.lumiolpr_known_plates` whose attributes
+   carry the full plate→owner list for display in a dashboard card.
+3. **Hand-edit `plates.yaml`** — hot-reloaded on file change.
+
+All paths funnel through the same validation: uppercase, strip
+spaces/dashes, match against `plate_format`. The MQTT command topic accepts
+JSON: `{"action": "add", "plate": "M123456", "owner": "Anthony"}` /
+`{"action": "remove", "plate": "M123456"}`.
+
+### Lebanon plate notes
+
+Lebanese plates are dual-script (Arabic + Latin); recognition targets the
+Latin region letter and Western digits. Normalization prefers digit
+interpretation for the numeric part (O→0, I→1) and letter interpretation
+for the leading region code.
 
 Example gate automation (shipped as an HA blueprint in M4):
 
@@ -118,11 +182,10 @@ lumiolpr/
 5. **M5 — Stretch**: recognition history web UI, Hailo-8L AI Kit acceleration
    (~10× detection speedup), multi-camera support, HA add-on packaging.
 
-## Open questions
+## Resolved decisions
 
-1. **HA install type on the Pi** — HA Container/Docker (LumioLPR is just
-   another compose service) vs HAOS (arbitrary containers not possible;
-   LumioLPR must be packaged as a local HA add-on — same code, M4 changes
-   shape).
-2. **Plate region/country** — affects OCR normalization rules and the default
-   plate-format validation baked into the config.
+1. **HA install type**: HA runs as a Docker container on the Pi — LumioLPR
+   ships as a sibling compose service (M4 targets docker-compose, not an
+   HA add-on).
+2. **Plate region**: Lebanon — plate format validation and normalization
+   defaults are set accordingly (see Configuration).
