@@ -121,21 +121,35 @@ class FakeStream:
         return frame
 
 
-class Recorder:
-    """Captures every MQTT message the pipeline produces."""
+def _node_id(base_topic: str) -> str:
+    import re
+    return re.sub(r"[^A-Za-z0-9_-]", "_", base_topic) or "lumiolpr"
 
-    def __init__(self, host, port, username, password):
+
+class Recorder:
+    """Captures the MQTT messages the simulated pipeline produces.
+
+    Subscriptions are scoped to the sim's own topics (safe on a busy real
+    broker), and retained messages are skipped so leftovers from a previous
+    run can't contaminate the checks."""
+
+    def __init__(self, host, port, username, password, base_topic):
         import paho.mqtt.client as mqtt
         self.messages: list[tuple[float, str, bytes]] = []
         self._t0 = time.monotonic()
         self._client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
-                                   client_id="lumiolpr-sim")
+                                   client_id=f"{_node_id(base_topic)}-rec")
         if username:
             self._client.username_pw_set(username, password)
-        self._client.on_message = lambda c, u, m: self.messages.append(
-            (time.monotonic() - self._t0, m.topic, m.payload))
+
+        def on_message(c, u, m):
+            if not m.retain:
+                self.messages.append((time.monotonic() - self._t0, m.topic, m.payload))
+
+        self._client.on_message = on_message
         self._client.connect(host, port, keepalive=30)
-        self._client.subscribe("#")
+        self._client.subscribe(f"{base_topic}/#")
+        self._client.subscribe(f"homeassistant/+/{_node_id(base_topic)}/+/config")
         self._client.loop_start()
 
     def publish(self, topic, payload):
@@ -149,6 +163,34 @@ class Recorder:
         return [(t, p) for t, topic, p in self.messages if topic.endswith(topic_suffix)]
 
 
+_DISCOVERY_OBJECTS = [("event", "plate"), ("sensor", "last_plate"),
+                      ("binary_sensor", "known_vehicle"), ("image", "last_capture"),
+                      ("sensor", "known_plates"), ("text", "manage_plate"),
+                      ("button", "add_plate"), ("button", "remove_plate")]
+
+
+def cleanup(args) -> int:
+    """Delete the sim's retained topics (discovery + state) from the broker,
+    which also removes the sim device from Home Assistant."""
+    import paho.mqtt.client as mqtt
+    node = _node_id(args.base_topic)
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"{node}-cleanup")
+    if args.username:
+        client.username_pw_set(args.username, args.password)
+    client.connect(args.host, args.port)
+    client.loop_start()
+    topics = [f"homeassistant/{c}/{node}/{o}/config" for c, o in _DISCOVERY_OBJECTS]
+    topics += [f"{args.base_topic}/{t}" for t in
+               ("availability", "last_plate/state", "last_plate/attrs", "snapshot",
+                "known_plates/state", "known_plates/attrs", "manage_plate/state")]
+    for t in topics:
+        client.publish(t, None, retain=True).wait_for_publish(5)
+    client.loop_stop()
+    client.disconnect()
+    print(f"Cleared {len(topics)} retained topics; the sim device is gone from HA.")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--host", default="127.0.0.1")
@@ -157,7 +199,11 @@ def main() -> int:
     ap.add_argument("--password", default=None)
     ap.add_argument("--base-topic", default="lumiolpr-sim",
                     help="kept separate from a real deployment's 'lumiolpr'")
+    ap.add_argument("--cleanup", action="store_true",
+                    help="remove the sim's retained topics/device from the broker and exit")
     args = ap.parse_args()
+    if args.cleanup:
+        return cleanup(args)
 
     scene = Scene()
     install_fake_alpr(scene)
@@ -185,7 +231,8 @@ mqtt:
   base_topic: {args.base_topic}
 """)
 
-    recorder = Recorder(args.host, args.port, args.username, args.password)
+    recorder = Recorder(args.host, args.port, args.username, args.password,
+                        args.base_topic)
     pipeline = Pipeline(load_config(workdir / "config.yaml"))
     b = args.base_topic
 

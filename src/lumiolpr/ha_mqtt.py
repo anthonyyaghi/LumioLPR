@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 from datetime import datetime, timezone
 
@@ -27,12 +28,16 @@ class HaMqtt:
         self._store = store
         self._camera = camera_name
         self._base = cfg.base_topic
+        # Everything identity-related derives from the base topic so that a
+        # second instance (e.g. the simulator) never collides with a live
+        # deployment on the same broker.
+        self._node = re.sub(r"[^A-Za-z0-9_-]", "_", cfg.base_topic) or "lumiolpr"
         self._avail_topic = f"{self._base}/availability"
         self._pending_text = ""
         self._lock = threading.Lock()
 
         self._client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
-                                   client_id="lumiolpr", protocol=mqtt.MQTTv311)
+                                   client_id=self._node, protocol=mqtt.MQTTv311)
         if cfg.username:
             self._client.username_pw_set(cfg.username, cfg.password)
         self._client.will_set(self._avail_topic, "offline", retain=True)
@@ -66,17 +71,18 @@ class HaMqtt:
     # -- discovery -----------------------------------------------------------
 
     def _device(self) -> dict:
-        return {"identifiers": ["lumiolpr"], "name": "LumioLPR",
+        name = "LumioLPR" if self._node == "lumiolpr" else f"LumioLPR ({self._node})"
+        return {"identifiers": [self._node], "name": name,
                 "manufacturer": "LumioLPR", "model": "Raspberry Pi LPR",
                 "sw_version": __version__}
 
     def _disc(self, component: str, object_id: str, payload: dict) -> None:
         payload.update({
-            "unique_id": f"lumiolpr_{object_id}",
+            "unique_id": f"{self._node}_{object_id}",
             "availability_topic": self._avail_topic,
             "device": self._device(),
         })
-        topic = f"{self._cfg.discovery_prefix}/{component}/lumiolpr/{object_id}/config"
+        topic = f"{self._cfg.discovery_prefix}/{component}/{self._node}/{object_id}/config"
         self._client.publish(topic, json.dumps(payload), retain=True)
 
     def _publish_discovery(self) -> None:

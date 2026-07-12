@@ -78,8 +78,9 @@ Import the blueprints from `blueprints/`:
 - **Unknown plate notification** — phone notification with the snapshot and
   an *Add as known* action button.
 
-See [docs/ha-setup.md](docs/ha-setup.md) for a walkthrough and
-[docs/DESIGN.md](docs/DESIGN.md) for the architecture.
+See [docs/ha-setup.md](docs/ha-setup.md) for a walkthrough,
+[docs/deploy-pi.md](docs/deploy-pi.md) for the step-by-step Pi deployment
+runbook, and [docs/DESIGN.md](docs/DESIGN.md) for the architecture.
 
 ## Managing known plates
 

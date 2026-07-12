@@ -38,8 +38,12 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     from .plates import conform, normalize
     from .recognizer import Recognizer
 
+    import time
+
     recognizer = Recognizer(args.detector_model, args.ocr_model)
     seen: dict[str, float] = {}
+    n_frames = 0
+    infer_seconds = 0.0
     for path in args.paths:
         p = Path(path)
         if not p.is_file():
@@ -53,7 +57,11 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         for idx, frame in frames:
             if frame is None:
                 continue
-            for r in recognizer.recognize(frame):
+            started = time.perf_counter()
+            readings = recognizer.recognize(frame)
+            infer_seconds += time.perf_counter() - started
+            n_frames += 1
+            for r in readings:
                 plate = conform(normalize(r.text), args.plate_format)
                 print(f"{p.name}[{idx}]  {r.text!r} -> {plate}  conf={r.confidence:.2f}")
                 seen[plate] = max(seen.get(plate, 0.0), r.confidence)
@@ -63,6 +71,9 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             print(f"  {plate}  {conf:.2f}")
     else:
         print("No plates recognized.")
+    if n_frames:
+        print(f"\n{n_frames} frames processed, "
+              f"avg {1000 * infer_seconds / n_frames:.0f} ms/frame (detect+OCR)")
     return 0
 
 
