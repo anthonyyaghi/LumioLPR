@@ -47,6 +47,24 @@ pip install .
 lumiolpr scan driveway.jpg clip.mp4 --plate-format '^[ABJMNSTZ]\d{1,7}$'
 ```
 
+## Simulate the whole flow (no camera needed)
+
+`scripts/simulate.py` runs the real pipeline against a scripted driveway —
+synthetic video, stubbed ALPR models with deliberate OCR noise — and checks
+every MQTT message: discovery, events, cooldown, snapshots, plate management.
+
+```bash
+python scripts/simulate.py                      # against localhost broker
+python scripts/simulate.py --host <broker-ip> \
+    --username lumiolpr --password ...          # against your real broker
+```
+
+Pointing it at your **real** broker is the recommended pre-deploy step: the
+LumioLPR device and a complete fake recognition sequence (known car →
+unknown car → add-by-MQTT → known car) appear in Home Assistant, so you can
+build dashboards and test blueprints before the camera is connected. It uses
+base topic `lumiolpr-sim`, so it never collides with a live deployment.
+
 ## Home Assistant
 
 Everything appears automatically under one **LumioLPR** device (MQTT
