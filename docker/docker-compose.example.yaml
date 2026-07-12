@@ -1,0 +1,37 @@
+# Example stack for a Pi 5 running Home Assistant + Mosquitto + LumioLPR.
+# If HA and Mosquitto already run elsewhere/otherwise, keep only lumiolpr.
+
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    restart: unless-stopped
+    network_mode: host           # HA needs host networking for discovery
+    volumes:
+      - ./homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/data:/mosquitto/data
+
+  lumiolpr:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    environment:
+      CAM_USER: ${CAM_USER}
+      CAM_PASS: ${CAM_PASS}
+      MQTT_PASS: ${MQTT_PASS}
+    volumes:
+      - ./lumiolpr:/config       # config.yaml, plates.yaml, model cache
+    # Keep HA responsive: cap LumioLPR to 2 of the Pi 5's 4 cores.
+    cpus: 2
+    mem_limit: 1500m

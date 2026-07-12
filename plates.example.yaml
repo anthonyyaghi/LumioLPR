@@ -1,0 +1,9 @@
+# Known plates. Copy to plates.yaml. Safe to edit while the service runs —
+# changes are picked up automatically. Also managed from Home Assistant.
+plates:
+  M123456:
+    owner: Anthony
+    added: "2026-07-12"
+  B98765:
+    owner: Guest
+    added: "2026-07-12"

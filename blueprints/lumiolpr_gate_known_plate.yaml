@@ -1,0 +1,38 @@
+blueprint:
+  name: "LumioLPR: open gate for known plate"
+  description: >
+    Opens a gate/garage cover when LumioLPR recognizes a known plate.
+    Recommended: add an extra condition (time window, phone presence) —
+    a license plate alone is not a strong credential.
+  domain: automation
+  input:
+    plate_event:
+      name: LumioLPR plate event
+      selector:
+        entity:
+          domain: event
+    gate:
+      name: Gate / garage door
+      selector:
+        entity:
+          domain: cover
+
+triggers:
+  - trigger: state
+    entity_id: !input plate_event
+
+conditions:
+  - condition: template
+    value_template: >
+      {{ trigger.to_state is not none
+         and trigger.from_state is not none
+         and trigger.to_state.state != trigger.from_state.state
+         and trigger.to_state.attributes.known == true }}
+
+actions:
+  - action: cover.open_cover
+    target:
+      entity_id: !input gate
+
+mode: single
+max_exceeded: silent

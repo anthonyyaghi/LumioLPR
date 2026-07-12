@@ -1,0 +1,37 @@
+# LumioLPR configuration. Copy to config.yaml and adjust.
+# ${VAR} references are replaced from environment variables at startup.
+
+camera:
+  name: driveway
+  # Use the camera's SUBSTREAM (~720p). The Pi 5 has no H.264 hardware
+  # decode, so the 4K mainstream would waste CPU for no accuracy gain.
+  rtsp_url: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.50:554/h264Preview_01_sub
+  fps: 5              # analysis rate, not the camera's native rate
+
+motion:
+  # Polygon of normalized [x, y] points covering the area where plates
+  # appear (driveway/gate approach). Empty list = whole frame.
+  roi: [[0.10, 0.40], [0.90, 0.40], [0.90, 1.00], [0.10, 1.00]]
+  min_area: 0.01      # fraction of ROI that must change to wake the pipeline
+  delta_threshold: 25 # per-pixel change sensitivity (lower = more sensitive)
+  linger_seconds: 2.0 # keep recognizing this long after motion stops
+
+recognition:
+  min_confidence: 0.75
+  consensus_frames: 3       # same plate must be read this many times
+  cooldown_seconds: 120     # ignore repeats of the same plate for this long
+  # Lebanon: region letter + up to 7 digits (Latin script side of the plate).
+  # Set to null to accept any plate-looking string.
+  plate_format: "^[ABJMNSTZ]\\d{1,7}$"
+  fuzzy_match_distance: 1   # OCR errors tolerated when matching known plates
+
+mqtt:
+  host: mosquitto
+  port: 1883
+  username: lumiolpr
+  password: ${MQTT_PASS}
+  base_topic: lumiolpr
+  discovery_prefix: homeassistant
+
+# Known-plates list, hot-reloaded; managed via HA or by hand.
+plates_file: plates.yaml
