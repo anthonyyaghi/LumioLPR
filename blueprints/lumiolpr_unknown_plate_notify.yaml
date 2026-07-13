@@ -1,0 +1,80 @@
+blueprint:
+  name: "LumioLPR: unknown plate notification with 'Add as known' action"
+  description: >
+    Sends an actionable phone notification (with snapshot) when LumioLPR sees
+    an unknown plate. Tapping "Add as known" publishes an MQTT command and
+    LumioLPR saves the plate. Requires the Home Assistant companion app.
+  domain: automation
+  input:
+    plate_event:
+      name: LumioLPR plate event
+      selector:
+        entity:
+          domain: event
+    notify_service:
+      name: Notify service
+      description: "e.g. notify.mobile_app_your_phone"
+      selector:
+        text:
+    base_topic:
+      name: LumioLPR MQTT base topic
+      default: lumiolpr
+      selector:
+        text:
+
+triggers:
+  - trigger: state
+    entity_id: !input plate_event
+    id: plate_seen
+  - trigger: event
+    event_type: mobile_app_notification_action
+    id: add_action
+
+variables:
+  base_topic: !input base_topic
+  notify_service: !input notify_service
+
+conditions:
+  - condition: or
+    conditions:
+      - condition: template
+        value_template: >
+          {{ trigger.id == 'plate_seen'
+             and trigger.to_state is not none
+             and trigger.from_state is not none
+             and trigger.to_state.state != trigger.from_state.state
+             and trigger.to_state.attributes.known == false }}
+      - condition: template
+        value_template: >
+          {{ trigger.id == 'add_action'
+             and trigger.event.data.action.startswith('LUMIOLPR_ADD_') }}
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: plate_seen
+        sequence:
+          - action: "{{ notify_service }}"
+            data:
+              title: Unknown vehicle
+              message: "Plate {{ trigger.to_state.attributes.plate }} at the gate"
+              data:
+                image: /api/image_proxy/image.lumiolpr_last_capture
+                actions:
+                  - action: "LUMIOLPR_ADD_{{ trigger.to_state.attributes.plate }}"
+                    title: Add as known
+      - conditions:
+          - condition: trigger
+            id: add_action
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: "{{ base_topic }}/plates/command"
+              payload: >
+                {"action": "add",
+                 "plate": "{{ trigger.event.data.action | replace('LUMIOLPR_ADD_', '') }}",
+                 "owner": "Added from notification"}
+
+mode: queued
+max: 5
