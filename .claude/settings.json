@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pytest)",
+      "Bash(pytest:*)",
+      "Bash(python -m pytest:*)",
+      "Bash(pip install:*)",
+      "Bash(python scripts/simulate.py:*)",
+      "Bash(lumiolpr:*)",
+      "Bash(ffprobe:*)",
+      "Bash(docker logs:*)",
+      "Bash(docker stats:*)",
+      "Bash(mosquitto_sub:*)"
+    ]
+  }
+}
