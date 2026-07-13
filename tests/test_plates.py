@@ -2,7 +2,7 @@ import pytest
 
 from lumiolpr.plates import InvalidPlate, PlateStore, conform, levenshtein, normalize
 
-LB = r"^[ABJMNSTZ]\d{1,7}$"
+LB = r"^[A-Z]\d{1,7}$"
 
 
 def test_normalize():

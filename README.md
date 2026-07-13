@@ -44,7 +44,7 @@ live — no camera or MQTT needed:
 
 ```bash
 pip install .
-lumiolpr scan driveway.jpg clip.mp4 --plate-format '^[ABJMNSTZ]\d{1,7}$'
+lumiolpr scan driveway.jpg clip.mp4 --plate-format '^[A-Z]\d{1,7}$'
 ```
 
 ## Simulate the whole flow (no camera needed)

@@ -18,8 +18,7 @@ Expect `aarch64`, Python ≥ 3.10, ~8 GB total memory. **Report** this once.
 ## 2. Clone and run the unit tests
 
 ```bash
-git clone -b claude/license-plate-recognition-rpi-nq09zu \
-    https://github.com/anthonyyaghi/LumioLPR.git
+git clone https://github.com/anthonyyaghi/LumioLPR.git
 cd LumioLPR
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e '.[dev]'
@@ -37,7 +36,7 @@ URL you'll later put in config.yaml), then run recognition on it:
 ```bash
 ffmpeg -rtsp_transport tcp -i "rtsp://USER:PASS@CAMERA_IP:554/SUBSTREAM_PATH" \
     -frames:v 1 -y gate.jpg
-lumiolpr scan gate.jpg --plate-format '^[ABJMNSTZ]\d{1,7}$'
+lumiolpr scan gate.jpg --plate-format '^[A-Z]\d{1,7}$'
 ```
 
 First run downloads the ONNX models (~30 MB). If a car with a visible plate

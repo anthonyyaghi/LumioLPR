@@ -89,7 +89,7 @@ recognition:
   min_confidence: 0.75
   consensus_frames: 3
   cooldown_seconds: 120
-  plate_format: "^[ABJMNSTZ]\\d{1,7}$"   # Lebanon: region letter + up to 7 digits
+  plate_format: "^[A-Z]\\d{1,7}$"   # Lebanon: region letter + up to 7 digits
   fuzzy_match_distance: 1                 # tolerate 1 OCR character error
 
 mqtt:
