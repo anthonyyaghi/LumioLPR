@@ -8,7 +8,7 @@ Lightweight license plate recognition service for a Raspberry Pi 5 (8GB) that
 **shares the machine with Home Assistant** (both in Docker) — resource
 frugality is a design requirement, not an optimization. Primary use case:
 gate automation on known plates in **Lebanon** (plate format
-`^[ABJMNSTZ]\d{1,7}$`, dual-script plates — recognition targets the Latin
+`^[A-Z]\d{1,7}$`, dual-script plates — recognition targets the Latin
 letter + Western digits). Development plan and rationale: `docs/DESIGN.md`;
 deployment runbook with report-back checkpoints: `docs/deploy-pi.md`.
 
@@ -25,7 +25,7 @@ printf 'listener 18830 127.0.0.1\nallow_anonymous true\n' > /tmp/mosq.conf
 mosquitto -c /tmp/mosq.conf -d
 python scripts/simulate.py --port 18830
 
-lumiolpr scan photo.jpg --plate-format '^[ABJMNSTZ]\d{1,7}$'   # offline recognition + ms/frame benchmark
+lumiolpr scan photo.jpg --plate-format '^[A-Z]\d{1,7}$'   # offline recognition + ms/frame benchmark
 lumiolpr run --config config.yaml                              # the actual service
 ```
 

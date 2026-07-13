@@ -22,7 +22,7 @@ recognition:
   cooldown_seconds: 120     # ignore repeats of the same plate for this long
   # Lebanon: region letter + up to 7 digits (Latin script side of the plate).
   # Set to null to accept any plate-looking string.
-  plate_format: "^[ABJMNSTZ]\\d{1,7}$"
+  plate_format: "^[A-Z]\\d{1,7}$"
   fuzzy_match_distance: 1   # OCR errors tolerated when matching known plates
 
 mqtt:

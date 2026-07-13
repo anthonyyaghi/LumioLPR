@@ -222,7 +222,7 @@ recognition:
   min_confidence: 0.75
   consensus_frames: 3
   cooldown_seconds: {COOLDOWN}
-  plate_format: "^[ABJMNSTZ]\\\\d{{1,7}}$"
+  plate_format: "^[A-Z]\\\\d{{1,7}}$"
 mqtt:
   host: {args.host}
   port: {args.port}
